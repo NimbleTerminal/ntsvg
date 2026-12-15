@@ -36,7 +36,7 @@ require (
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
 	nimbleterminal.dev/ntconfine v0.4.0 // indirect
-	nimbleterminal.dev/ntconfine/pkg/confine v0.4.0 // indirect
+	nimbleterminal.dev/ntconfine/pkg/confine v0.4.1-0.20261215032301-16898ad98e11 // indirect
 	nimbleterminal.dev/ntmediabox/pkg/mediabox v0.3.0 // indirect
 )
 

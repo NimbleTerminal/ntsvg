@@ -78,7 +78,7 @@ The same examples compile to WebAssembly and run in the browser sample gallery v
 task serve-wasm-site   # builds web/demos/*.wasm, stages booba assets, serves http://localhost:8000/web/
 ```
 
-`task build-wasm-site` alone produces the deployable `web/` directory; the `.github/workflows/pages.yml` workflow publishes it to GitHub Pages on every push to `main`.
+`task build-wasm-site` alone produces the deployable `web/` directory; the `.github/workflows/pages.yml` workflow publishes it to GitHub Pages on every push to `main`. With [TinyGo](https://tinygo.org) 0.45.0 or newer installed, `task build-wasm-site-tinygo` (`task serve-wasm-site-tinygo`) builds and smoke-tests the same five demos under TinyGo (`-gc=boehm -stack-size=256KB`) into `dist/web-tiny/`, and `task test-tinygo` runs the test suites under TinyGo WebAssembly.
 
 The browser demo uses booba v0.14.0 and requests `ntpicture`'s Kitty shared-memory
 transport, passing raw RGBA frames without PNG encoding or base64 image payloads.
