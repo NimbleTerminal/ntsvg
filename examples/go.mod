@@ -10,7 +10,7 @@ require (
 	nimbleterminal.dev/booba v0.14.0
 	nimbleterminal.dev/ntmediabox v0.3.0
 	nimbleterminal.dev/ntpicture v0.3.1
-	nimbleterminal.dev/ntsvg v0.6.0
+	nimbleterminal.dev/ntsvg v0.7.0
 )
 
 require (

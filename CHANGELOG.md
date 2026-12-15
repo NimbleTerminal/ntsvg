@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.7.0 (2026-12-15)
+
+ * Add optional TinyGo 0.45.0+ WebAssembly tasks and CI checks (`task test-tinygo`, `task build-wasm-site-tinygo`, `task check-tinygo`) covering `js/wasm` and `wasip1` tests and all five browser demos, pin `nimbleterminal.dev/ntconfine/pkg/confine` with TinyGo `js/wasm` support, and fix unspecified Go evaluation order when mutating a model alongside a value `Update` return.
+ * Expand fuzz coverage from five to ten targets across `.` and `./stage`, adding `FuzzSanitizeForTerminal`, `FuzzViewportCrop`, `FuzzRasterizeAndWorker`, `FuzzStageXML`, and `FuzzChartXML` in `task fuzz` and GitHub CI.
+ * Bound `oksvg`/`rasterx` stroke and zoom amplification: normalize `stroke-dashoffset` modulo dash period, drop sub-pixel or million-cycle dashes, clear dashes on `<pattern>` tile paths that rasterize outside the main scanner budget, cap `RenderRegion` virtual target edges against 26.6 fixed-point overflow, and bound total `rasterx` scanner segments per render.
+ * Harden `nimbleterminal.dev/ntsvg/stage` and `stage.Chart` to clamp non-finite dimensions and numbers, enforce XML 1.0 §2.2 rune validity, filter non-finite series values, avoid `float64` span overflow, and prevent `int64` wraparound when rounding large axis labels.
+ * Fix `viewportCropRect` on empty source bounds and clamp pan coordinates in `float64` before integer conversion so extreme pan values stay inside negative-origin bounds.
+ * Upgrade `nimbleterminal.dev/booba` to v0.14.0, `nimbleterminal.dev/ntpicture` to v0.3.1, `nimbleterminal.dev/ntmediabox` to v0.3.0, and Charm v2 / `golang.org/x` dependencies, removing the `wasm.work` Bubble Tea `replace` workspace.
+
 ## v0.6.0 (2026-11-04)
 
  * Add five fuzz targets for worker metadata, SVG metadata round trips, dimension parsing, raster budgets, and root viewport normalization. Run bounded mutation campaigns in `task ci` and GitHub CI, with configurable durations through `task fuzz`.
