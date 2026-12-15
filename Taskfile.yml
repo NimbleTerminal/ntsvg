@@ -54,11 +54,11 @@ tasks:
   test-wasm:
     desc: 'Run all Go tests under Node WASM'
     env:
-      GOWORK: '{{.ROOT_DIR}}/wasm.work'
       GOOS: js
       GOARCH: wasm
     cmds:
-      - 'go test -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" ./... ./examples/...'
+      - 'go test -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" ./...'
+      - 'go -C examples test -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" ./...'
 
   fuzz:
     desc: 'Fuzz metadata, SVG dimensions, raster budgets, and root viewport normalization'
@@ -140,7 +140,6 @@ tasks:
     desc: 'Build all browser WASM demos'
     deps: [go-tidy]
     env:
-      GOWORK: '{{.ROOT_DIR}}/wasm.work'
       GOOS: js
       GOARCH: wasm
       CGO_ENABLED: '0'

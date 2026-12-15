@@ -9,7 +9,7 @@ import (
 )
 
 func TestDemoPrefersKittyWhenAvailable(t *testing.T) {
-	t.Setenv("NTPICTURE_KITTY", "")
+	t.Setenv("NT_KITTY", "")
 	t.Setenv("TERM", "dumb")
 	m := initialModel(ntsvg.Config{})
 	defer func() { _ = m.sv.Close() }()
