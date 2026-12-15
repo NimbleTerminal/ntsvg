@@ -336,7 +336,7 @@ func FuzzRasterizeAndWorker(f *testing.F) {
 		`<svg viewBox="0 0 100 100"><defs><pattern id="p" width="10" height="10" patternUnits="userSpaceOnUse"><line x1="0" y1="0" x2="10" y2="10" stroke="green" stroke-dasharray="2 2"/></pattern></defs><rect width="100" height="100" fill="url(#p)"/></svg>`,
 		`<svg viewBox="0 0 100 100"><defs><pattern id="p" width="10" height="10" patternUnits="userSpaceOnUse"><path transform="scale(1000000)" d="M0 0 L40 0" stroke="black" stroke-dasharray="1 1"/></pattern></defs><rect width="100" height="100" fill="url(#p)"/></svg>`,
 		`<svg viewBox="0 0 100 100"><line x1="0" y1="0" x2="30000000" y2="0" stroke="black" stroke-dasharray="0.02" stroke-dashoffset="30000000"/></svg>`,
-		`<svg viewBox="0 0 100 100"><path transform="scale(1000000)" d="M0 0 L100 100" stroke="black" stroke-dasharray="1 1"/></svg>`,
+		`<svg viewBox="0 0 100 100"><path transform="scale(300000)" d="M0 0 L100 100" stroke="black" stroke-dasharray="1 1"/></svg>`,
 		`<svg viewBox="NaN 0 100 10" width="1e2px" height="1e1px"><text x="10" y="10">hello</text></svg>`,
 		`<svg><g opacity="0.5"><use href="#a"/><polygon id="a" points="0,0 20,10 10,30"/></g>`,
 		"",

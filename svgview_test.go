@@ -546,8 +546,10 @@ func TestRasterizeDashAndRegionAmplificationBounds(t *testing.T) {
 
 	// Transform-amplified dashed stroke exceeding the scanner segment budget
 	// must fail cleanly with errRasterSegmentBudget rather than hanging/OOMing.
+	// Keep the transformed endpoint (100 * 400000 * 0.64 * 64 = 1.64e9) below
+	// math.MaxInt32 so fixed.Int26_6 stays positive on both amd64 and arm64/wasm.
 	amplifiedSVG := []byte(`<svg viewBox="0 0 100 100">
-		<path transform="scale(1000000)" d="M0 0 L100 0" stroke="black" stroke-dasharray="1 1"/>
+		<path transform="scale(400000)" d="M0 0 L100 0" stroke="black" stroke-dasharray="1 1"/>
 	</svg>`)
 	r2, err := factory("amp.svg", amplifiedSVG)
 	if err != nil {
