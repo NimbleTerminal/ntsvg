@@ -178,32 +178,39 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-		return m, m.resize()
+		cmd := m.resize()
+		return m, cmd
 
 	case tea.KeyMsg:
 		if demohelp.Quit(msg) {
-			return m, tea.Sequence(m.sv.Dispose(), tea.Quit)
+			cmd := m.sv.Dispose()
+			return m, tea.Sequence(cmd, tea.Quit)
 		}
 		switch msg.String() {
 		case "s", "tab":
 			m.scene = (m.scene + 1) % len(sceneNames)
-			return m, m.sv.ShowStage(m.buildStage())
+			cmd := m.sv.ShowStage(m.buildStage())
+			return m, cmd
 		case "c":
 			m.pal = (m.pal + 1) % len(palettes)
-			return m, m.sv.ShowStage(m.buildStage())
+			cmd := m.sv.ShowStage(m.buildStage())
+			return m, cmd
 		case "up", "k", "]":
 			m.step = min(4, m.step+1)
-			return m, m.sv.ShowStage(m.buildStage())
+			cmd := m.sv.ShowStage(m.buildStage())
+			return m, cmd
 		case "down", "j", "[":
 			m.step = max(-2, m.step-1)
-			return m, m.sv.ShowStage(m.buildStage())
+			cmd := m.sv.ShowStage(m.buildStage())
+			return m, cmd
 		case "r":
 			m.scene, m.pal, m.step = 0, 0, 0
 			var modeCmd tea.Cmd
 			if m.sv.Mode() != ntsvg.RasterMode {
 				modeCmd = m.sv.ToggleMode()
 			}
-			return m, tea.Batch(modeCmd, m.sv.ShowStage(m.buildStage()))
+			stageCmd := m.sv.ShowStage(m.buildStage())
+			return m, tea.Batch(modeCmd, stageCmd)
 		}
 	}
 

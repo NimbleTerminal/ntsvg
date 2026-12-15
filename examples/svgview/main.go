@@ -162,24 +162,29 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
-		return m, m.resize()
+		cmd := m.resize()
+		return m, cmd
 
 	case tea.KeyMsg:
 		switch msg.String() {
 		case "ctrl+c", "q":
-			return m, tea.Sequence(m.sv.Dispose(), tea.Quit)
+			cmd := m.sv.Dispose()
+			return m, tea.Sequence(cmd, tea.Quit)
 		case "?":
 			m.help.ShowAll = !m.help.ShowAll
-			return m, m.resize()
+			cmd := m.resize()
+			return m, cmd
 		case "c":
 			m.lastChart = demoChart()
 			m.notice = "generated demo chart"
-			return m, m.sv.ShowStage(m.lastChart)
+			cmd := m.sv.ShowStage(m.lastChart)
+			return m, cmd
 		case "r":
 			if m.lastChart != nil {
 				m.lastChart = nil
 				m.notice = ""
-				return m, m.sv.SetSVGData("sample.svg", embeddedSample)
+				cmd := m.sv.SetSVGData("sample.svg", embeddedSample)
+				return m, cmd
 			}
 		case "e":
 			if m.lastChart == nil {

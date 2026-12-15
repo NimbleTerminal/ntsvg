@@ -36,10 +36,12 @@ func (m model) Init() tea.Cmd { return m.sv.Init() }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
     if k, ok := msg.(tea.KeyMsg); ok && (k.String() == "q" || k.String() == "ctrl+c") {
-        return m, tea.Sequence(m.sv.Dispose(), tea.Quit)
+        cmd := m.sv.Dispose()
+        return m, tea.Sequence(cmd, tea.Quit)
     }
     if sz, ok := msg.(tea.WindowSizeMsg); ok {
-        return m, m.sv.SetSize(sz.Width, sz.Height)
+        cmd := m.sv.SetSize(sz.Width, sz.Height)
+        return m, cmd
     }
     var cmd tea.Cmd
     m.sv, cmd = m.sv.Update(msg)

@@ -25,26 +25,26 @@ var sampleSVG = []byte(`<?xml version="1.0"?>
 </svg>`)
 
 // driveCmd recursively executes a Bubble Tea command tree against m.Update.
-func driveCmd(m Model, cmd tea.Cmd) Model {
+func driveCmd(m *Model, cmd tea.Cmd) {
 	if cmd == nil {
-		return m
+		return
 	}
 	msg := cmd()
 	if msg == nil {
-		return m
+		return
 	}
 	v := reflect.ValueOf(msg)
 	if v.Kind() == reflect.Slice {
 		for i := 0; i < v.Len(); i++ {
 			if sub, ok := v.Index(i).Interface().(tea.Cmd); ok {
-				m = driveCmd(m, sub)
+				driveCmd(m, sub)
 			}
 		}
-		return m
+		return
 	}
 	var next tea.Cmd
-	m, next = m.Update(msg)
-	return driveCmd(m, next)
+	*m, next = m.Update(msg)
+	driveCmd(m, next)
 }
 
 // loadData runs SetSVGData synchronously and feeds the resulting message
@@ -68,7 +68,8 @@ func rasterize(t *testing.T, m Model) Model {
 	if cmd == nil {
 		t.Fatal("Reload returned nil Cmd")
 	}
-	return driveCmd(m, cmd)
+	driveCmd(&m, cmd)
+	return m
 }
 
 func TestLoadSampleData(t *testing.T) {
@@ -427,7 +428,7 @@ func TestAutoRenderModeAndPictureAccessors(t *testing.T) {
 		t.Fatal("expected Visible() = true")
 	}
 
-	m = driveCmd(m, m.SetKittyCapability(picture.KittyCapabilitySupported))
+	driveCmd(&m, m.SetKittyCapability(picture.KittyCapabilitySupported))
 	if got := m.RenderMode(); got != RenderKitty {
 		t.Fatalf("RenderMode() with AutoMode and supported Kitty = %v, want RenderKitty", got)
 	}
@@ -435,7 +436,7 @@ func TestAutoRenderModeAndPictureAccessors(t *testing.T) {
 		t.Fatalf("TerminalState().Kitty = %v, want KittyCapabilitySupported", st.Kitty)
 	}
 
-	m = driveCmd(m, m.SetCellSize(10, 20))
+	driveCmd(&m, m.SetCellSize(10, 20))
 	if cw, ch := m.CellPixelSize(); cw != 10 || ch != 20 {
 		t.Fatalf("CellPixelSize() = (%d, %d), want (10, 20)", cw, ch)
 	}
@@ -443,34 +444,34 @@ func TestAutoRenderModeAndPictureAccessors(t *testing.T) {
 		t.Fatal("SetCellSize should preserve AutoRenderMode")
 	}
 
-	m = driveCmd(m, m.SetResolution(0.5))
+	driveCmd(&m, m.SetResolution(0.5))
 	if got := m.Resolution(); got != 0.5 {
 		t.Fatalf("Resolution() = %v, want 0.5", got)
 	}
-	m = driveCmd(m, m.SetMaxRasterPixels(4096))
+	driveCmd(&m, m.SetMaxRasterPixels(4096))
 	if got := m.MaxRasterPixels(); got != 4096 {
 		t.Fatalf("MaxRasterPixels() = %d, want 4096", got)
 	}
 	bg := color.RGBA{R: 10, G: 20, B: 30, A: 255}
-	m = driveCmd(m, m.SetBackground(bg))
+	driveCmd(&m, m.SetBackground(bg))
 	if m.Background() == nil {
 		t.Fatal("expected non-nil Background()")
 	}
 
 	// Verify ZoomIn / PanRight / ResetView drive picture.Picture's native Crop on SetImage bitmaps.
-	m = driveCmd(m, m.SetImage(image.NewNRGBA(image.Rect(0, 0, 100, 100))))
+	driveCmd(&m, m.SetImage(image.NewNRGBA(image.Rect(0, 0, 100, 100))))
 	if !m.Crop().Empty() {
 		t.Fatalf("Crop() at zoom 0 = %v, want empty", m.Crop())
 	}
-	m = driveCmd(m, m.ZoomIn())
+	driveCmd(&m, m.ZoomIn())
 	if got := m.Crop(); got != image.Rect(25, 25, 75, 75) {
 		t.Fatalf("Crop() after ZoomIn = %v, want (25,25)-(75,75)", got)
 	}
-	m = driveCmd(m, m.PanRight())
+	driveCmd(&m, m.PanRight())
 	if got := m.Crop(); got != image.Rect(38, 25, 88, 75) {
 		t.Fatalf("Crop() after PanRight = %v, want (38,25)-(88,75)", got)
 	}
-	m = driveCmd(m, m.ResetView())
+	driveCmd(&m, m.ResetView())
 	if !m.Crop().Empty() {
 		t.Fatalf("Crop() after ResetView = %v, want empty", m.Crop())
 	}

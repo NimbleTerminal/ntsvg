@@ -140,22 +140,27 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-		return m, m.resize()
+		cmd := m.resize()
+		return m, cmd
 
 	case tea.KeyMsg:
 		if demohelp.Quit(msg) {
-			return m, tea.Sequence(m.sv.Dispose(), tea.Quit)
+			cmd := m.sv.Dispose()
+			return m, tea.Sequence(cmd, tea.Quit)
 		}
 		switch msg.String() {
 		case "t", "c":
 			m.lineMode = !m.lineMode
-			return m, m.sv.ShowStage(m.buildChart())
+			cmd := m.sv.ShowStage(m.buildChart())
+			return m, cmd
 		case "d", "tab":
 			m.dataIdx = (m.dataIdx + 1) % len(datasets)
-			return m, m.sv.ShowStage(m.buildChart())
+			cmd := m.sv.ShowStage(m.buildChart())
+			return m, cmd
 		case "v":
 			m.variant = (m.variant + 1) % 5
-			return m, m.sv.ShowStage(m.buildChart())
+			cmd := m.sv.ShowStage(m.buildChart())
+			return m, cmd
 		case "r":
 			m.lineMode, m.dataIdx, m.variant = false, 0, 0
 			fitCmd := m.sv.SetFit(ntsvg.FitContain)
@@ -163,7 +168,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.sv.Mode() != ntsvg.RasterMode {
 				modeCmd = m.sv.ToggleMode()
 			}
-			return m, tea.Batch(fitCmd, modeCmd, m.sv.ShowStage(m.buildChart()))
+			chartCmd := m.sv.ShowStage(m.buildChart())
+			return m, tea.Batch(fitCmd, modeCmd, chartCmd)
 		}
 	}
 
