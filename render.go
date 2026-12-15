@@ -244,7 +244,6 @@ const (
 	maxDashCyclesPerPath = 16384
 	maxRasterSegments    = 1 << 20
 	maxRegionVirtualEdge = 1 << 20
-	maxPatternTileEdge   = 4096.0
 )
 
 var errRasterSegmentBudget = errors.New("svg rasterizer exceeded segment budget")
@@ -282,25 +281,22 @@ func sanitizeIcon(icon *oksvg.SvgIcon, maxEdge int) {
 	}
 	baseScale := max(scaleX, scaleY)
 	for i := range icon.SVGPaths {
-		sanitizeSvgPath(&icon.SVGPaths[i], baseScale)
+		sanitizeSvgPath(&icon.SVGPaths[i], baseScale, true)
 	}
+	// Pattern tiles rasterize through oksvg's internal rasterx.NewDasher (outside
+	// boundedScanner) and apply each path's unexported local transform matrix at
+	// draw time, so clear Dash on pattern paths until tile draws share a scanner budget.
 	for _, pat := range icon.Patterns {
 		if pat == nil {
 			continue
 		}
-		patScale := 1.0
-		if pat.ContentUnits == "objectBoundingBox" {
-			patScale = maxPatternTileEdge
-		} else if minDim := min(pat.Width, pat.Height); minDim > 0 && !math.IsNaN(minDim) && !math.IsInf(minDim, 0) {
-			patScale = min(maxPatternTileEdge/minDim, maxPatternTileEdge)
-		}
 		for i := range pat.Paths {
-			sanitizeSvgPath(&pat.Paths[i], patScale)
+			sanitizeSvgPath(&pat.Paths[i], 0, false)
 		}
 	}
 }
 
-func sanitizeSvgPath(p *oksvg.SvgPath, scale float64) {
+func sanitizeSvgPath(p *oksvg.SvgPath, scale float64, allowDash bool) {
 	if math.IsNaN(p.LineWidth) || p.LineWidth < 0 {
 		p.LineWidth = 0
 	} else if p.LineWidth > maxDashValue {
@@ -311,7 +307,8 @@ func sanitizeSvgPath(p *oksvg.SvgPath, scale float64) {
 	} else if p.MiterLimit > maxDashValue {
 		p.MiterLimit = maxDashValue
 	}
-	if len(p.Dash) == 0 {
+	if !allowDash || len(p.Dash) == 0 {
+		p.Dash = nil
 		p.DashOffset = 0
 		return
 	}

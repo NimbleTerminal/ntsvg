@@ -557,6 +557,32 @@ func TestRasterizeDashAndRegionAmplificationBounds(t *testing.T) {
 	if _, err := r2.Render(64, 64); !errors.Is(err, errRasterSegmentBudget) {
 		t.Fatalf("Render amplified dashed path err = %v, want %v", err, errRasterSegmentBudget)
 	}
+
+	// Pattern tiles draw outside boundedScanner with unexported per-path transforms,
+	// so pattern strokes must have Dash cleared to prevent multi-second tile stalls.
+	var patSVG strings.Builder
+	patSVG.WriteString(`<svg viewBox="0 0 100 100"><defs><pattern id="p" width="10" height="10" patternUnits="userSpaceOnUse">`)
+	patSVG.WriteString(`<path transform="scale(1000000)" d="M0 0 L40 0" stroke="black" stroke-dasharray="1 1" stroke-dashoffset="5000"/>`)
+	patSVG.WriteString(`</pattern></defs>`)
+	for i := 0; i < 20; i++ {
+		patSVG.WriteString(`<rect x="0" y="0" width="100" height="100" fill="url(#p)"/>`)
+	}
+	patSVG.WriteString(`</svg>`)
+	r3, err := factory("pattern-amp.svg", []byte(patSVG.String()))
+	if err != nil {
+		t.Fatalf("parse pattern-amp.svg: %v", err)
+	}
+	defer r3.Close()
+	okr, ok := r3.(*oksvgRenderer)
+	if !ok {
+		t.Fatalf("unexpected renderer type %T", r3)
+	}
+	if pat := okr.icon.Patterns["p"]; pat == nil || len(pat.Paths) == 0 || len(pat.Paths[0].Dash) != 0 {
+		t.Fatalf("expected pattern path Dash to be cleared, got %+v", pat)
+	}
+	if _, err := r3.Render(64, 64); err != nil {
+		t.Fatalf("Render pattern-amp.svg: %v", err)
+	}
 }
 
 // TestMain keeps `go test` output quiet about the testdata dir absence

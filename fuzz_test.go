@@ -334,6 +334,7 @@ func FuzzRasterizeAndWorker(f *testing.F) {
 		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 80"><title>Demo</title><rect x="5" y="5" width="40" height="30" fill="#4e79a7"/><circle cx="70" cy="40" r="20" fill="#e15759" opacity="0.6"/></svg>`,
 		`<svg viewBox="0 0 100 100"><defs><linearGradient id="g"><stop offset="0%" stop-color="red"/><stop offset="100%" stop-color="blue"/></linearGradient></defs><path d="M10 10 C 20 80, 80 20, 90 90 Z" fill="url(#g)" stroke="black" stroke-dasharray="4 2"/></svg>`,
 		`<svg viewBox="0 0 100 100"><defs><pattern id="p" width="10" height="10" patternUnits="userSpaceOnUse"><line x1="0" y1="0" x2="10" y2="10" stroke="green" stroke-dasharray="2 2"/></pattern></defs><rect width="100" height="100" fill="url(#p)"/></svg>`,
+		`<svg viewBox="0 0 100 100"><defs><pattern id="p" width="10" height="10" patternUnits="userSpaceOnUse"><path transform="scale(1000000)" d="M0 0 L40 0" stroke="black" stroke-dasharray="1 1"/></pattern></defs><rect width="100" height="100" fill="url(#p)"/></svg>`,
 		`<svg viewBox="0 0 100 100"><line x1="0" y1="0" x2="30000000" y2="0" stroke="black" stroke-dasharray="0.02" stroke-dashoffset="30000000"/></svg>`,
 		`<svg viewBox="0 0 100 100"><path transform="scale(1000000)" d="M0 0 L100 100" stroke="black" stroke-dasharray="1 1"/></svg>`,
 		`<svg viewBox="NaN 0 100 10" width="1e2px" height="1e1px"><text x="10" y="10">hello</text></svg>`,
