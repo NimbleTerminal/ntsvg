@@ -1,6 +1,7 @@
 package ntsvg
 
 import (
+	"errors"
 	"image"
 	"image/color"
 	"os"
@@ -500,6 +501,62 @@ func TestAutoRenderModeAndPictureAccessors(t *testing.T) {
 	}
 	_ = m.Stop()
 	_ = m.KeepOnMainScreen()
+}
+
+func TestViewportCropRectEdgeCases(t *testing.T) {
+	empty := image.NewRGBA(image.Rectangle{})
+	if got := viewportCropRect(empty, 2, 0.25, 0.25); !got.Empty() {
+		t.Fatalf("viewportCropRect on empty image = %v, want empty", got)
+	}
+	zeroW := image.NewRGBA(image.Rect(5, 5, 5, 20))
+	if got := viewportCropRect(zeroW, 1, 0, 0); !got.Empty() {
+		t.Fatalf("viewportCropRect on 0-width image = %v, want empty", got)
+	}
+
+	// Negative Min coordinates + extreme finite pan floats that previously
+	// overflowed int conversion and wrapped past b.Max.
+	shifted := image.NewRGBA(image.Rect(-50, -40, 50, 60))
+	for _, pan := range []float64{-1e100, 1e100, -1, 2} {
+		got := viewportCropRect(shifted, 2, pan, pan)
+		if got.Empty() || !got.In(shifted.Bounds()) {
+			t.Fatalf("viewportCropRect(pan=%g) = %v, not non-empty inside %v", pan, got, shifted.Bounds())
+		}
+	}
+}
+
+func TestRasterizeDashAndRegionAmplificationBounds(t *testing.T) {
+	factory := DefaultRendererFactoryWithLimits(Limits{MaxRenderEdge: 64, MaxRenderPixels: 4096})
+
+	// Extreme dashoffset + sub-pixel dasharray + huge off-canvas line.
+	hugeDashSVG := []byte(`<svg viewBox="0 0 100 100">
+		<line x1="0" y1="0" x2="30000000" y2="0" stroke="black" stroke-dasharray="0.02" stroke-dashoffset="30000000"/>
+		<line x1="0" y1="10" x2="100" y2="10" stroke="red" stroke-dasharray="4 2" stroke-dashoffset="-10000000"/>
+	</svg>`)
+	r, err := factory("dash.svg", hugeDashSVG)
+	if err != nil {
+		t.Fatalf("parse dash.svg: %v", err)
+	}
+	defer r.Close()
+	if _, err := r.Render(64, 64); err != nil {
+		t.Fatalf("Render dash.svg: %v", err)
+	}
+	if _, err := r.RenderRegion(64, 64, 0, 0, 1e-9, 1e-9); err != nil {
+		t.Fatalf("RenderRegion extreme zoom: %v", err)
+	}
+
+	// Transform-amplified dashed stroke exceeding the scanner segment budget
+	// must fail cleanly with errRasterSegmentBudget rather than hanging/OOMing.
+	amplifiedSVG := []byte(`<svg viewBox="0 0 100 100">
+		<path transform="scale(1000000)" d="M0 0 L100 0" stroke="black" stroke-dasharray="1 1"/>
+	</svg>`)
+	r2, err := factory("amp.svg", amplifiedSVG)
+	if err != nil {
+		t.Fatalf("parse amp.svg: %v", err)
+	}
+	defer r2.Close()
+	if _, err := r2.Render(64, 64); !errors.Is(err, errRasterSegmentBudget) {
+		t.Fatalf("Render amplified dashed path err = %v, want %v", err, errRasterSegmentBudget)
+	}
 }
 
 // TestMain keeps `go test` output quiet about the testdata dir absence

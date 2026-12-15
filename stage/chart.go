@@ -5,7 +5,10 @@
 
 package stage
 
-import "fmt"
+import (
+	"fmt"
+	"math"
+)
 
 // DefaultPalette is the series color cycle used when a Series leaves
 // Color blank.
@@ -31,13 +34,13 @@ type Chart struct {
 	series        []Series
 }
 
-// NewChart returns a Chart sized width × height user units. Non-positive
-// dimensions are clamped so the rendered SVG is well-formed.
+// NewChart returns a Chart sized width × height user units. Non-positive or
+// non-finite dimensions are clamped so the rendered SVG is well-formed.
 func NewChart(width, height float64) *Chart {
-	if width <= 0 {
+	if !(width > 0) || math.IsInf(width, 0) {
 		width = 320
 	}
-	if height <= 0 {
+	if !(height > 0) || math.IsInf(height, 0) {
 		height = 200
 	}
 	return &Chart{width: width, height: height, background: "white"}
@@ -68,7 +71,11 @@ func (c *Chart) seriesColor(i int) string {
 	return DefaultPalette[i%len(DefaultPalette)]
 }
 
-// bounds returns the value range across every series. includeZero
+func isFinite(v float64) bool {
+	return !math.IsNaN(v) && !math.IsInf(v, 0)
+}
+
+// bounds returns the finite value range across every series. includeZero
 // extends the range to the origin (wanted for bar charts so bars rest
 // on a meaningful baseline).
 func (c *Chart) bounds(includeZero bool) (vmin, vmax float64) {
@@ -76,6 +83,9 @@ func (c *Chart) bounds(includeZero bool) (vmin, vmax float64) {
 	first := true
 	for _, s := range c.series {
 		for _, v := range s.Values {
+			if !isFinite(v) {
+				continue
+			}
 			if first {
 				vmin, vmax, first = v, v, false
 				continue
@@ -100,7 +110,14 @@ func (c *Chart) bounds(includeZero bool) (vmin, vmax float64) {
 		}
 	}
 	if vmin == vmax {
-		vmax = vmin + 1
+		if vmax < math.MaxFloat64 {
+			vmax = math.Nextafter(vmin, math.Inf(1))
+			if vmax-vmin < 1 && vmin <= math.MaxFloat64-1 {
+				vmax = vmin + 1
+			}
+		} else {
+			vmin = math.Nextafter(vmax, math.Inf(-1))
+		}
 	}
 	return vmin, vmax
 }
@@ -145,7 +162,7 @@ func (c *Chart) frame(st *Stage, vmin, vmax float64) plot {
 	for i := 0; i <= ticks; i++ {
 		f := float64(i) / ticks
 		y := p.bottom - f*p.h()
-		v := vmin + f*(vmax-vmin)
+		v := (1-f)*vmin + f*vmax
 		st.Line(p.left, y, p.right, y, grid)
 		st.Text(p.left-6, y+3, trimNum(v), label.WithAnchor("end"))
 	}
@@ -177,9 +194,16 @@ func (c *Chart) legend(st *Stage, p plot) {
 	}
 }
 
-// yOf maps a data value to a stage y coordinate within the plot.
+// yOf maps a finite data value to a stage y coordinate within the plot.
 func yOf(v, vmin, vmax float64, p plot) float64 {
-	return p.bottom - (v-vmin)/(vmax-vmin)*p.h()
+	span := vmax - vmin
+	var norm float64
+	if math.IsInf(span, 0) {
+		norm = (v*0.5 - vmin*0.5) / (vmax*0.5 - vmin*0.5)
+	} else if span > 0 {
+		norm = (v - vmin) / span
+	}
+	return p.bottom - norm*p.h()
 }
 
 // BarStage renders the chart as a grouped bar chart Stage.
@@ -204,6 +228,9 @@ func (c *Chart) BarStage() *Stage {
 				continue
 			}
 			v := s.Values[gi]
+			if !isFinite(v) {
+				continue
+			}
 			y := yOf(v, vmin, vmax, p)
 			top, h := y, zero-y
 			if h < 0 { // negative value: bar grows downward
@@ -233,12 +260,17 @@ func (c *Chart) LineStage() *Stage {
 		color := c.seriesColor(si)
 		pts := make([]Point, 0, len(s.Values))
 		for i, v := range s.Values {
+			if !isFinite(v) {
+				continue
+			}
 			pts = append(pts, Point{
 				X: p.left + float64(i)*step,
 				Y: yOf(v, vmin, vmax, p),
 			})
 		}
-		st.Polyline(pts, Stroke(color, 2))
+		if len(pts) > 0 {
+			st.Polyline(pts, Stroke(color, 2))
+		}
 		for _, pt := range pts {
 			st.Circle(pt.X, pt.Y, 3, Fill(color))
 		}
@@ -252,8 +284,12 @@ func trimNum(v float64) string {
 }
 
 func roundTo(v, scale float64) float64 {
-	if v >= 0 {
-		return float64(int64(v*scale+0.5)) / scale
+	if !isFinite(v) {
+		return 0
 	}
-	return float64(int64(v*scale-0.5)) / scale
+	scaled := v * scale
+	if !isFinite(scaled) {
+		return v
+	}
+	return math.Round(scaled) / scale
 }

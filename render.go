@@ -19,6 +19,7 @@ import (
 
 	"github.com/NimbleMarkets/oksvg" // fork of github.com/srwiley/oksvg
 	"github.com/srwiley/rasterx"
+	"golang.org/x/image/math/fixed"
 )
 
 // Renderer rasterizes a single parsed SVG document. Implementations are
@@ -101,6 +102,7 @@ func DefaultRendererFactoryWithImages(limits Limits, images map[string]image.Ima
 		// root attribute; repairing only vbW/vbH leaves SetTarget unscaled.
 		icon.ViewBox.X, icon.ViewBox.Y = metadata.ViewBox[0], metadata.ViewBox[1]
 		icon.ViewBox.W, icon.ViewBox.H = metadata.ViewBox[2], metadata.ViewBox[3]
+		sanitizeIcon(icon, limits.MaxRenderEdge)
 		vbW, vbH := icon.ViewBox.W, icon.ViewBox.H
 		r := &oksvgRenderer{
 			icon:      icon,
@@ -203,22 +205,209 @@ func (r *oksvgRenderer) RenderRegion(maxW, maxH int, nx, ny, nw, nh float64) (im
 
 	defer func() {
 		if rec := recover(); rec != nil {
+			if berr, ok := rec.(error); ok && errors.Is(berr, errRasterSegmentBudget) {
+				img, err = nil, berr
+				return
+			}
 			img, err = nil, fmt.Errorf("svg rasterizer panic: %v", rec)
 		}
 	}()
 	dst := image.NewRGBA(image.Rect(0, 0, w, h))
-	scanner := rasterx.NewScannerGV(w, h, dst, dst.Bounds())
+	scanner := &boundedScanner{
+		Scanner: rasterx.NewScannerGV(w, h, dst, dst.Bounds()),
+		maxSegs: maxRasterSegments,
+	}
 	raster := rasterx.NewDasher(w, h, scanner)
 	// Map the whole viewBox onto a (w/nw) × (h/nh) rect, shifted so the
 	// requested sub-region's top-left lands on the bitmap origin;
-	// rasterx clips everything outside 0..w / 0..h for free.
+	// rasterx clips everything outside 0..w / 0..h for free. Cap the
+	// virtual target edge so extreme zoom fractions cannot overflow
+	// rasterx's signed 26.6 fixed-point coordinates.
 	fullW := float64(w) / nw
 	fullH := float64(h) / nh
+	if maxFull := max(fullW, fullH); maxFull > maxRegionVirtualEdge {
+		scale := maxRegionVirtualEdge / maxFull
+		fullW *= scale
+		fullH *= scale
+	}
 	r.icon.SetTarget(-nx*fullW, -ny*fullH, fullW, fullH)
 	r.icon.DrawTarget = dst
 	defer func() { r.icon.DrawTarget = nil }()
 	r.icon.Draw(raster, 1.0)
 	return dst, nil
+}
+
+const (
+	maxDashEntries       = 256
+	maxDashValue         = 1e6
+	minDashCyclePixels   = 0.5
+	maxDashCyclesPerPath = 16384
+	maxRasterSegments    = 1 << 20
+	maxRegionVirtualEdge = 1 << 20
+	maxPatternTileEdge   = 4096.0
+)
+
+var errRasterSegmentBudget = errors.New("svg rasterizer exceeded segment budget")
+
+type boundedScanner struct {
+	rasterx.Scanner
+	segs    int
+	maxSegs int
+}
+
+func (s *boundedScanner) Line(b fixed.Point26_6) {
+	s.segs++
+	if s.segs > s.maxSegs {
+		panic(errRasterSegmentBudget)
+	}
+	s.Scanner.Line(b)
+}
+
+// sanitizeIcon normalizes stroke and dash parameters across all parsed paths
+// (including compiled <pattern> tiles) so extreme dash offsets, sub-pixel dash
+// cycles, or massive off-canvas dashed segments cannot stall rasterx.Dasher or
+// overflow fixed.Int26_6.
+func sanitizeIcon(icon *oksvg.SvgIcon, maxEdge int) {
+	edge := maxEdge
+	if edge <= 0 || edge > DefaultRenderEdge {
+		edge = DefaultRenderEdge
+	}
+	w, h := fitDims(icon.ViewBox.W, icon.ViewBox.H, edge, edge, edge, 0)
+	scaleX, scaleY := 1.0, 1.0
+	if icon.ViewBox.W > 0 {
+		scaleX = float64(w) / icon.ViewBox.W
+	}
+	if icon.ViewBox.H > 0 {
+		scaleY = float64(h) / icon.ViewBox.H
+	}
+	baseScale := max(scaleX, scaleY)
+	for i := range icon.SVGPaths {
+		sanitizeSvgPath(&icon.SVGPaths[i], baseScale)
+	}
+	for _, pat := range icon.Patterns {
+		if pat == nil {
+			continue
+		}
+		patScale := 1.0
+		if pat.ContentUnits == "objectBoundingBox" {
+			patScale = maxPatternTileEdge
+		} else if minDim := min(pat.Width, pat.Height); minDim > 0 && !math.IsNaN(minDim) && !math.IsInf(minDim, 0) {
+			patScale = min(maxPatternTileEdge/minDim, maxPatternTileEdge)
+		}
+		for i := range pat.Paths {
+			sanitizeSvgPath(&pat.Paths[i], patScale)
+		}
+	}
+}
+
+func sanitizeSvgPath(p *oksvg.SvgPath, scale float64) {
+	if math.IsNaN(p.LineWidth) || p.LineWidth < 0 {
+		p.LineWidth = 0
+	} else if p.LineWidth > maxDashValue {
+		p.LineWidth = maxDashValue
+	}
+	if math.IsNaN(p.MiterLimit) || p.MiterLimit < 0 {
+		p.MiterLimit = 0
+	} else if p.MiterLimit > maxDashValue {
+		p.MiterLimit = maxDashValue
+	}
+	if len(p.Dash) == 0 {
+		p.DashOffset = 0
+		return
+	}
+	n := min(len(p.Dash), maxDashEntries)
+	clean := make([]float64, n)
+	var sum float64
+	for i := 0; i < n; i++ {
+		v := p.Dash[i]
+		if math.IsNaN(v) || v <= 0 {
+			continue
+		}
+		if v > maxDashValue {
+			v = maxDashValue
+		}
+		fv := fixed.Int26_6(v * 64)
+		if fv <= 0 {
+			continue
+		}
+		qv := float64(fv) / 64.0
+		clean[i] = qv
+		sum += qv
+	}
+	if sum < minDashCyclePixels {
+		p.Dash = nil
+		p.DashOffset = 0
+		return
+	}
+	devLen := approxPathChordLength(p.Path) * max(scale, 1e-6)
+	if math.IsNaN(devLen) || math.IsInf(devLen, 0) || devLen/sum > maxDashCyclesPerPath {
+		p.Dash = nil
+		p.DashOffset = 0
+		return
+	}
+	p.Dash = clean
+	period := 2 * sum
+	if math.IsNaN(p.DashOffset) || math.IsInf(p.DashOffset, 0) {
+		p.DashOffset = 0
+	} else {
+		off := math.Mod(p.DashOffset, period)
+		if off < 0 {
+			off += period
+		}
+		p.DashOffset = off
+	}
+}
+
+// approxPathChordLength returns an upper-bound control-polygon length of p in
+// user units so sanitizeSvgPath can detect million-dash segments before draw.
+func approxPathChordLength(p rasterx.Path) float64 {
+	pt := func(i int) (float64, float64) { return float64(p[i]) / 64.0, float64(p[i+1]) / 64.0 }
+	var total, curX, curY, startX, startY float64
+	for i := 0; i < len(p); {
+		switch rasterx.PathCommand(p[i]) {
+		case rasterx.PathMoveTo:
+			if i+2 >= len(p) {
+				return total
+			}
+			curX, curY = pt(i + 1)
+			startX, startY = curX, curY
+			i += 3
+		case rasterx.PathLineTo:
+			if i+2 >= len(p) {
+				return total
+			}
+			nx, ny := pt(i + 1)
+			total += math.Hypot(nx-curX, ny-curY)
+			curX, curY = nx, ny
+			i += 3
+		case rasterx.PathQuadTo:
+			if i+4 >= len(p) {
+				return total
+			}
+			cx, cy := pt(i + 1)
+			ex, ey := pt(i + 3)
+			total += math.Hypot(cx-curX, cy-curY) + math.Hypot(ex-cx, ey-cy)
+			curX, curY = ex, ey
+			i += 5
+		case rasterx.PathCubicTo:
+			if i+6 >= len(p) {
+				return total
+			}
+			c1x, c1y := pt(i + 1)
+			c2x, c2y := pt(i + 3)
+			ex, ey := pt(i + 5)
+			total += math.Hypot(c1x-curX, c1y-curY) + math.Hypot(c2x-c1x, c2y-c1y) + math.Hypot(ex-c2x, ey-c2y)
+			curX, curY = ex, ey
+			i += 7
+		case rasterx.PathClose:
+			total += math.Hypot(startX-curX, startY-curY)
+			curX, curY = startX, startY
+			i++
+		default:
+			return total
+		}
+	}
+	return total
 }
 
 // Close drops the parsed icon so subsequent Render calls fail cleanly.

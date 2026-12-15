@@ -78,14 +78,16 @@ tasks:
       - 'go -C examples test -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" ./...'
 
   fuzz:
-    desc: 'Fuzz metadata, SVG dimensions, raster budgets, and root viewport normalization'
+    desc: 'Fuzz SVG metadata, dimensions, rasterizer/worker budgets, sanitization, viewport cropping, and stage XML emission'
     vars:
       FUZZ_TIME: '{{default "10s" .FUZZ_TIME}}'
       FUZZ_PARALLEL: '{{default "2" .FUZZ_PARALLEL}}'
       FUZZ_TIMEOUT: '{{default "2m" .FUZZ_TIMEOUT}}'
     cmds:
-      - for: [FuzzMetadataDecode, FuzzSVGMetadata, FuzzDimensions, FuzzFitDims, FuzzRootViewBox]
+      - for: [FuzzMetadataDecode, FuzzSVGMetadata, FuzzDimensions, FuzzFitDims, FuzzRootViewBox, FuzzSanitizeForTerminal, FuzzViewportCrop, FuzzRasterizeAndWorker]
         cmd: go test -run='^$' -fuzz='^{{.ITEM}}$' -fuzztime={{.FUZZ_TIME}} -parallel={{.FUZZ_PARALLEL}} -timeout={{.FUZZ_TIMEOUT}} .
+      - for: [FuzzStageXML, FuzzChartXML]
+        cmd: go test -run='^$' -fuzz='^{{.ITEM}}$' -fuzztime={{.FUZZ_TIME}} -parallel={{.FUZZ_PARALLEL}} -timeout={{.FUZZ_TIMEOUT}} ./stage
 
   vet:
     desc: 'Run go vet'

@@ -13,6 +13,7 @@ package stage
 import (
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -83,13 +84,13 @@ type Stage struct {
 	elems []string
 }
 
-// New returns a Stage measuring width × height user units. Non-positive
-// dimensions are clamped to 1 so the emitted SVG is always well-formed.
+// New returns a Stage measuring width × height user units. Non-positive or
+// non-finite dimensions are clamped to 1 so the emitted SVG is always well-formed.
 func New(width, height float64) *Stage {
-	if width <= 0 {
+	if !(width > 0) || math.IsInf(width, 0) {
 		width = 1
 	}
-	if height <= 0 {
+	if !(height > 0) || math.IsInf(height, 0) {
 		height = 1
 	}
 	return &Stage{w: width, h: height}
@@ -185,7 +186,7 @@ func (s *Stage) Text(x, y float64, text string, p Paint) *Stage {
 	if p.FontFamily != "" {
 		attrs += ` font-family="` + escAttr(p.FontFamily) + `"`
 	}
-	if p.FontSize > 0 {
+	if p.FontSize > 0 && !math.IsInf(p.FontSize, 0) {
 		attrs += ` font-size="` + num(p.FontSize) + `"`
 	}
 	if p.TextAnchor != "" {
@@ -206,18 +207,25 @@ func (s *Stage) Raw(fragment string) *Stage {
 
 // ToSVG renders the stage to a standalone SVG document string.
 func (s *Stage) ToSVG() string {
+	w, h := s.w, s.h
+	if !(w > 0) || math.IsInf(w, 0) {
+		w = 1
+	}
+	if !(h > 0) || math.IsInf(h, 0) {
+		h = 1
+	}
 	var b strings.Builder
 	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n")
 	b.WriteString(fmt.Sprintf(
 		`<svg xmlns="http://www.w3.org/2000/svg" width="%s" height="%s" viewBox="0 0 %s %s">`,
-		num(s.w), num(s.h), num(s.w), num(s.h)))
+		num(w), num(h), num(w), num(h)))
 	b.WriteByte('\n')
 	if s.title != "" {
 		b.WriteString("  <title>" + escText(s.title) + "</title>\n")
 	}
 	if s.bg != "" {
 		b.WriteString(fmt.Sprintf("  <rect x=\"0\" y=\"0\" width=\"%s\" height=\"%s\" fill=\"%s\"/>\n",
-			num(s.w), num(s.h), escAttr(s.bg)))
+			num(w), num(h), escAttr(s.bg)))
 	}
 	for _, e := range s.elems {
 		b.WriteString("  ")
@@ -258,7 +266,7 @@ func (p Paint) attrs(defaultFill string) string {
 	if p.Stroke != "" && p.Stroke != "none" {
 		b.WriteString(` stroke="` + escAttr(p.Stroke) + `"`)
 		sw := p.StrokeWidth
-		if sw <= 0 {
+		if !(sw > 0) || math.IsInf(sw, 0) {
 			sw = 1
 		}
 		b.WriteString(` stroke-width="` + num(sw) + `"`)
@@ -277,9 +285,18 @@ func (p Paint) attrs(defaultFill string) string {
 	return b.String()
 }
 
-// num formats a float with the shortest exact decimal representation,
-// dropping trailing zeros so the markup stays tidy.
-func num(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
+// num formats a finite float concisely for SVG attributes, clamping NaN/Inf
+// and -0 to "0" so emitted geometry is always valid SVG number syntax.
+func num(v float64) string {
+	if math.IsNaN(v) || math.IsInf(v, 0) || v == 0 {
+		return "0"
+	}
+	abs := math.Abs(v)
+	if abs < 1e-6 || abs >= 1e21 {
+		return strconv.FormatFloat(v, 'g', -1, 64)
+	}
+	return strconv.FormatFloat(v, 'f', -1, 64)
+}
 
 // pointList formats points as the "x,y x,y …" form used by polyline /
 // polygon.
@@ -296,20 +313,76 @@ func pointList(pts []Point) string {
 	return b.String()
 }
 
-// escAttr escapes a string for use inside a double-quoted XML attribute.
-func escAttr(s string) string {
-	r := strings.NewReplacer(
-		"&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;")
-	return r.Replace(s)
+// isValidXMLRune reports whether r is permitted by XML 1.0 (Fifth Edition) §2.2.
+func isValidXMLRune(r rune) bool {
+	return r == 0x09 || r == 0x0A || r == 0x0D ||
+		(r >= 0x20 && r <= 0xD7FF) ||
+		(r >= 0xE000 && r <= 0xFFFD) ||
+		(r >= 0x10000 && r <= 0x10FFFF)
 }
 
-// escText escapes a string for use as XML text content.
+// escAttr escapes a string for use inside a double-quoted XML 1.0 attribute,
+// replacing invalid UTF-8 and forbidden XML control characters with U+FFFD.
+func escAttr(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	for _, r := range s {
+		if !isValidXMLRune(r) {
+			b.WriteRune('\uFFFD')
+			continue
+		}
+		switch r {
+		case '&':
+			b.WriteString("&amp;")
+		case '<':
+			b.WriteString("&lt;")
+		case '>':
+			b.WriteString("&gt;")
+		case '"':
+			b.WriteString("&quot;")
+		case '\t':
+			b.WriteString("&#x9;")
+		case '\n':
+			b.WriteString("&#xA;")
+		case '\r':
+			b.WriteString("&#xD;")
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// escText escapes a string for use as XML 1.0 text content, replacing invalid
+// UTF-8 and forbidden XML control characters with U+FFFD.
 func escText(s string) string {
-	r := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
-	return r.Replace(s)
+	var b strings.Builder
+	b.Grow(len(s))
+	for _, r := range s {
+		if !isValidXMLRune(r) {
+			b.WriteRune('\uFFFD')
+			continue
+		}
+		switch r {
+		case '&':
+			b.WriteString("&amp;")
+		case '<':
+			b.WriteString("&lt;")
+		case '>':
+			b.WriteString("&gt;")
+		case '\r':
+			b.WriteString("&#xD;")
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }
 
 func maxF(a, b float64) float64 {
+	if math.IsNaN(a) || math.IsInf(a, 0) {
+		return b
+	}
 	if a > b {
 		return a
 	}

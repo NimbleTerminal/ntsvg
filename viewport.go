@@ -90,8 +90,8 @@ func (m *Model) clampPan() {
 	if m.panY+vp > 1 {
 		m.panY = 1 - vp
 	}
-	// At zoom 0 the viewport is the whole image; force pan to origin.
-	if m.zoom == 0 {
+	// At zoom <= 0 the viewport is the whole image; force pan to origin.
+	if m.zoom <= 0 {
 		m.panX, m.panY = 0, 0
 	}
 }
@@ -100,7 +100,7 @@ func (m *Model) clampPan() {
 // viewport-size units. Direction sign follows screen convention:
 // dx > 0 pans right, dy > 0 pans down.
 func (m *Model) pan(dx, dy float64) tea.Cmd {
-	if m.sourceImage == nil || m.zoom == 0 {
+	if m.sourceImage == nil || m.zoom <= 0 {
 		return nil
 	}
 	step := panStep * m.viewportSize()
@@ -121,7 +121,7 @@ func (m *Model) pan(dx, dy float64) tea.Cmd {
 func (m *Model) applyViewport() tea.Cmd {
 	m.ensurePicture()
 	if m.cur != nil {
-		if m.zoom == 0 {
+		if m.zoom <= 0 {
 			if m.sourceImage == nil {
 				return m.pic.ResetCrop()
 			}
@@ -142,46 +142,58 @@ func (m *Model) applyViewport() tea.Cmd {
 }
 
 // viewportCropRect returns the source-pixel rectangle described by
-// (zoom, panX, panY) in normalized source-image coords. At zoom 0 it
-// returns an empty rectangle (full source image).
+// (zoom, panX, panY) in normalized source-image coords. At zoom 0 (or on an
+// empty source image) it returns an empty rectangle.
 func viewportCropRect(src image.Image, zoom int, panX, panY float64) image.Rectangle {
 	if src == nil || zoom <= 0 {
+		return image.Rectangle{}
+	}
+	b := src.Bounds()
+	w, h := b.Dx(), b.Dy()
+	if b.Empty() || w <= 0 || h <= 0 {
 		return image.Rectangle{}
 	}
 	if zoom > 30 {
 		zoom = 30
 	}
-	if math.IsNaN(panX) || math.IsInf(panX, 0) {
-		panX = 0
-	}
-	if math.IsNaN(panY) || math.IsInf(panY, 0) {
-		panY = 0
-	}
-	b := src.Bounds()
-	w, h := b.Dx(), b.Dy()
 	vp := 1.0 / float64(uint(1)<<uint(zoom))
-	x0 := b.Min.X + int(panX*float64(w)+0.5)
-	y0 := b.Min.Y + int(panY*float64(h)+0.5)
+	maxPan := 1.0 - vp
+	if math.IsNaN(panX) || math.IsInf(panX, 0) || panX < 0 {
+		panX = 0
+	} else if panX > maxPan {
+		panX = maxPan
+	}
+	if math.IsNaN(panY) || math.IsInf(panY, 0) || panY < 0 {
+		panY = 0
+	} else if panY > maxPan {
+		panY = maxPan
+	}
 	rectW := int(vp*float64(w) + 0.5)
 	rectH := int(vp*float64(h) + 0.5)
 	if rectW < 1 {
 		rectW = 1
+	} else if rectW > w {
+		rectW = w
 	}
 	if rectH < 1 {
 		rectH = 1
+	} else if rectH > h {
+		rectH = h
 	}
-	if x0+rectW > b.Max.X {
-		x0 = b.Max.X - rectW
+	dx := int(panX*float64(w) + 0.5)
+	if dx < 0 {
+		dx = 0
+	} else if dx > w-rectW {
+		dx = w - rectW
 	}
-	if y0+rectH > b.Max.Y {
-		y0 = b.Max.Y - rectH
+	dy := int(panY*float64(h) + 0.5)
+	if dy < 0 {
+		dy = 0
+	} else if dy > h-rectH {
+		dy = h - rectH
 	}
-	if x0 < b.Min.X {
-		x0 = b.Min.X
-	}
-	if y0 < b.Min.Y {
-		y0 = b.Min.Y
-	}
+	x0 := b.Min.X + dx
+	y0 := b.Min.Y + dy
 	return image.Rect(x0, y0, x0+rectW, y0+rectH)
 }
 

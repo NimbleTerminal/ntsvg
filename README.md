@@ -276,20 +276,27 @@ SVG titles, descriptions, element names, and error messages can carry C0/C1 cont
 
 `task ci` runs native and WASM tests, bounded fuzzing, vet, builds, and browser
 demo smoke tests. Fuzz seed cases also run with ordinary `go test ./...`,
-including under WASM. GitHub CI mutates each target for 10 seconds with two
-workers; `task fuzz` runs the same five targets locally.
+including under WASM and TinyGo. GitHub CI mutates each target for 10 seconds
+with two workers; `task fuzz` runs the same ten targets locally across `.` and
+`./stage`.
 
 ```sh
 task fuzz FUZZ_TIME=30s                    # 30 seconds per target
 task fuzz FUZZ_TIME=5m FUZZ_TIMEOUT=7m      # longer local campaign
 ```
 
-The targets check worker metadata decoding, SVG metadata extraction and wire
-round trips, dimension fallbacks, raster fitting against pixel/edge budgets,
-and root viewBox normalization. Root normalization must preserve namespaces,
-unrelated attributes, and source bytes outside the opening tag. XML inputs are
-bounded to 64 KiB per iteration; larger wire limits have deterministic tests.
-Go saves failing inputs under `testdata/fuzz/`; retain them as regression cases.
+The root targets check worker metadata decoding, SVG metadata extraction and
+wire round trips, dimension fallbacks, raster fitting against pixel/edge
+budgets, root viewBox normalization (preserving namespaces, unrelated
+attributes, and source bytes outside the opening tag), terminal string
+sanitization and InfoMode rendering, viewport crop bounds across non-zero
+origins and extreme zoom/pan floats, and end-to-end `oksvg`/`rasterx`
+rasterization plus worker RPC budget enforcement. The `./stage` targets check
+strict XML 1.0 well-formedness, UTF-8 validity, and finite numeric attributes
+for `stage.Stage` primitives and `stage.Chart` bar/line rendering. XML inputs
+are bounded to 64 KiB per iteration; larger wire limits have deterministic
+tests. Go saves failing inputs under `testdata/fuzz/`; retain them as
+regression cases.
 
 ## Known caveats
 

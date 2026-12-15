@@ -32,10 +32,13 @@ jobs:
           go test ./...
           go -C examples test ./...
       - name: Fuzz input boundaries
-        timeout-minutes: 12
+        timeout-minutes: 15
         run: |
-          for target in FuzzMetadataDecode FuzzSVGMetadata FuzzDimensions FuzzFitDims FuzzRootViewBox; do
+          for target in FuzzMetadataDecode FuzzSVGMetadata FuzzDimensions FuzzFitDims FuzzRootViewBox FuzzSanitizeForTerminal FuzzViewportCrop FuzzRasterizeAndWorker; do
             go test -run='^$' -fuzz="^${target}$" -fuzztime=10s -parallel=2 -timeout=2m .
+          done
+          for target in FuzzStageXML FuzzChartXML; do
+            go test -run='^$' -fuzz="^${target}$" -fuzztime=10s -parallel=2 -timeout=2m ./stage
           done
       - name: Build library and examples
         run: |
