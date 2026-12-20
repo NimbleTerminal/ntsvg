@@ -13,7 +13,7 @@ require (
 	github.com/charmbracelet/x/ansi v0.12.0
 	github.com/srwiley/rasterx v0.0.0-20220730225603-2ab79fcdd4ef
 	golang.org/x/image v0.49.0
-	nimbleterminal.dev/ntmediabox v0.3.0
+	nimbleterminal.dev/ntmediabox v0.4.0
 	nimbleterminal.dev/ntpicture v0.3.1
 )
 
@@ -37,7 +37,7 @@ require (
 	golang.org/x/text v0.45.0 // indirect
 	nimbleterminal.dev/ntconfine v0.4.0 // indirect
 	nimbleterminal.dev/ntconfine/pkg/confine v0.4.1-0.20261215032301-16898ad98e11 // indirect
-	nimbleterminal.dev/ntmediabox/pkg/mediabox v0.3.0 // indirect
+	nimbleterminal.dev/ntmediabox/pkg/mediabox v0.4.0 // indirect
 )
 
 replace github.com/srwiley/rasterx => github.com/neomantra/rasterx v0.1.0
