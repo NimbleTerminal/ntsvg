@@ -8,7 +8,7 @@ require (
 	charm.land/lipgloss/v2 v2.1.1
 	github.com/zkrebbekx/go-mermaid v0.1.6
 	nimbleterminal.dev/booba v0.14.0
-	nimbleterminal.dev/ntmediabox v0.3.0
+	nimbleterminal.dev/ntmediabox v0.4.0
 	nimbleterminal.dev/ntpicture v0.3.1
 	nimbleterminal.dev/ntsvg v0.7.0
 )
@@ -38,7 +38,7 @@ require (
 	golang.org/x/text v0.45.0 // indirect
 	nimbleterminal.dev/ntconfine v0.4.0 // indirect
 	nimbleterminal.dev/ntconfine/pkg/confine v0.4.1-0.20261215032301-16898ad98e11 // indirect
-	nimbleterminal.dev/ntmediabox/pkg/mediabox v0.3.0 // indirect
+	nimbleterminal.dev/ntmediabox/pkg/mediabox v0.4.0 // indirect
 )
 
 replace nimbleterminal.dev/ntsvg => ..
