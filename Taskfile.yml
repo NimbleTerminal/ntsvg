@@ -7,9 +7,10 @@ env:
 
 vars:
   DEMOS: gallery stage charts svgview mermaid
-  # TinyGo 0.45.0 is the minimum supported release and targets Go 1.26's GOROOT.
+  # TinyGo 0.45.0 is the minimum supported release. It compiles with Go 1.27 only
+  # with the Ultraviolet fork that go.mod names.
   TINYGO_MIN: 0.45.0
-  TINYGO_GOTOOLCHAIN: '{{.TINYGO_GOTOOLCHAIN | default "go1.26.8"}}'
+  TINYGO_GOTOOLCHAIN: '{{.TINYGO_GOTOOLCHAIN | default "go1.27.0"}}'
   TINYGO_WASM_FLAGS: -target wasm -no-debug -gc=boehm -stack-size=256KB
   TINYGO_CHECK: |
     tinygo_version=$(tinygo version 2>/dev/null | awk '{print $3}')

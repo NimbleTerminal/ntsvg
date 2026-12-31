@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## Unreleased
+
+ * Require Go 1.27. TinyGo builds use it too, with an Ultraviolet fork that TinyGo 0.45.0 can compile.
+ * Upgrade `nimbleterminal.dev/ntmediabox` to v0.8.0, `nimbleterminal.dev/ntpicture` to v0.4.0, `github.com/NimbleMarkets/oksvg` to v0.1.7, Bubble Tea to v2.4.2, and Lip Gloss to v2.1.2, and the demos to `nimbleterminal.dev/booba` v0.16.1.
+
 ## v0.7.0 (2026-12-15)
 
  * Add optional TinyGo 0.45.0+ WebAssembly tasks and CI checks (`task test-tinygo`, `task build-wasm-site-tinygo`, `task check-tinygo`) covering `js/wasm` and `wasip1` tests and all five browser demos, pin `nimbleterminal.dev/ntconfine/pkg/confine` with TinyGo `js/wasm` support, and fix unspecified Go evaluation order when mutating a model alongside a value `Update` return.

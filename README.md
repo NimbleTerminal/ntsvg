@@ -62,7 +62,7 @@ Toggle Raster ↔ Info with `m`, swap Glyph ↔ Kitty with `g`, zoom with `+` / 
 
 ## Demos & Sample Gallery
 
-Building requires Go 1.26.8 or newer. See [`examples/README.md`](./examples/README.md) for full details:
+Building requires Go 1.27 or newer. See [`examples/README.md`](./examples/README.md) for full details:
 
 - **`task run-gallery`** ([`examples/gallery`](./examples/gallery/main.go)) — browse five embedded SVG samples ([`examples/gallery/samples/`](./examples/gallery/samples)) across Raster and Info modes, fit policies, and zoom levels.
 - **`task run-stage`** ([`examples/stage`](./examples/stage/main.go)) — interactive immediate-mode vector stage (`stage.Stage`) with geometric primitives, cubic Bezier waves, procedural rosettes, and telemetry HUD cards.
@@ -80,7 +80,7 @@ task serve-wasm-site   # builds web/demos/*.wasm, stages booba assets, serves ht
 
 `task build-wasm-site` alone produces the deployable `web/` directory; the `.github/workflows/pages.yml` workflow publishes it to GitHub Pages on every push to `main`. With [TinyGo](https://tinygo.org) 0.45.0 or newer installed, `task build-wasm-site-tinygo` (`task serve-wasm-site-tinygo`) builds and smoke-tests the same five demos under TinyGo (`-gc=boehm -stack-size=256KB`) into `dist/web-tiny/`, and `task test-tinygo` runs the test suites under TinyGo WebAssembly.
 
-The browser demo uses booba v0.14.0 and requests `ntpicture`'s Kitty shared-memory
+The browser demo uses booba v0.16.1 and requests `ntpicture`'s Kitty shared-memory
 transport, passing raw RGBA frames without PNG encoding or base64 image payloads.
 It falls back to direct PNG when the browser bridge is unavailable. Native builds
 keep direct PNG transport. Library callers can opt in through
