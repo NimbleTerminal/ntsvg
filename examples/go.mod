@@ -6,7 +6,7 @@ require (
 	charm.land/bubbles/v2 v2.2.2
 	charm.land/bubbletea/v2 v2.4.2
 	charm.land/lipgloss/v2 v2.1.2
-	github.com/zkrebbekx/go-mermaid v0.1.6
+	github.com/zkrebbekx/go-mermaid v0.4.3
 	nimbleterminal.dev/booba v0.16.1
 	nimbleterminal.dev/ntmediabox v0.8.0
 	nimbleterminal.dev/ntpicture v0.4.0
